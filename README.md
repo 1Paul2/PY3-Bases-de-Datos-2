@@ -8,7 +8,7 @@ Solución de Inteligencia de Negocios sobre la base de datos de ejemplo **BikeSt
 
 ## Estado del proyecto
 
-Terminado. Falta grabar el video de demostración.
+Terminado.
 
 | Entregable | Valor | Estado |
 |------------|-------|--------|
@@ -27,12 +27,6 @@ Terminado. Falta grabar el video de demostración.
 |--------|-------|
 | Poll Garro Vargas | 2024129001 |
 | Angelo Piedra Castro | 2024101262 |
-
----
-
-## Video de demostración
-
-Pendiente.
 
 ---
 
@@ -283,7 +277,6 @@ Los dos dashboards están en `powerbi/BikeStores.pbix` y se conectan directament
 
 ## Objetivos no alcanzados y decisiones
 
-- **Video de demostración:** pendiente.
 - **Inventario como tabla de hechos:** el enunciado habla de una "dimensión de inventario". El inventario se modeló como `FactInventario` porque guarda una cantidad (el stock) que se suma y se analiza por producto, tienda y fecha. Eso es una tabla de hechos, no una dimensión. Las dimensiones que lo describen son Producto, Tienda y Fecha.
 - **Foto diaria del inventario:** BikeStores solo guarda el stock actual, sin historial. Por eso el ETL guarda una foto por día en `FactInventario`. Como sumar varias fotos contaría el mismo stock más de una vez, la medida `Stock` de Power BI toma solo la foto más reciente, y en el cubo la medida usa *LastNonEmpty*.
 - **Facturas emitidas:** BikeStores no tiene una tabla de facturas. Cada orden se considera una factura, así que la cantidad de facturas es la cantidad de órdenes distintas.
