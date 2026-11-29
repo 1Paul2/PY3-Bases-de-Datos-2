@@ -6,9 +6,12 @@ Solución de Inteligencia de Negocios sobre la base de datos de ejemplo **BikeSt
 
 ---
 
-## Estado del proyecto
+---
+## Estado Proyecto
 
-Terminado.
+Terminado 100%
+
+---
 
 | Entregable | Valor | Estado |
 |------------|-------|--------|
