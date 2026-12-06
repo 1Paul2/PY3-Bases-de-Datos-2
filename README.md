@@ -6,7 +6,6 @@ Solución de Inteligencia de Negocios sobre la base de datos de ejemplo **BikeSt
 
 ---
 
----
 ## Estado Proyecto
 
 Terminado 100%
@@ -40,8 +39,9 @@ Terminado 100%
 3. [Estructura del repositorio](#estructura-del-repositorio)
 4. [Instalación y ejecución](#instalación-y-ejecución)
 5. [Objetivos alcanzados](#objetivos-alcanzados)
-6. [Objetivos no alcanzados y decisiones](#objetivos-no-alcanzados-y-decisiones)
-7. [Referencia del Data Warehouse](#referencia-del-data-warehouse)
+6. [Evidencias](#evidencias)
+7. [Objetivos no alcanzados y decisiones](#objetivos-no-alcanzados-y-decisiones)
+8. [Referencia del Data Warehouse](#referencia-del-data-warehouse)
 
 ---
 
@@ -114,8 +114,12 @@ Terminado 100%
 │   │   └── 02_verificar_etl.sql         # Consultas para revisar el job y la carga
 │   └── cubo/
 │       └── 01_permiso_ssas_dw.sql       # Permiso de lectura de SSAS sobre el DW
-└── powerbi/
-    └── BikeStores.pbix                  # Dashboards de Ventas e Inventario
+├── powerbi/
+│   ├── BikeStores.pbix                  # Dashboards de Ventas e Inventario
+│   └── tema/
+│       └── BikeStores-tema.json         # Tema de colores y formato de los dashboards
+└── docs/
+    └── img/                             # Capturas de la sección Evidencias
 ```
 
 ---
@@ -124,8 +128,8 @@ Terminado 100%
 
 ### Requisitos
 
-- SQL Server 2019 o superior, con SQL Server Agent y Analysis Services (modo multidimensional, edición Developer o Enterprise)
-- Visual Studio con las extensiones *SQL Server Integration Services Projects* y *Microsoft Analysis Services Projects*
+- SQL Server 2025 (edición Developer o Enterprise) con Integration Services, SQL Server Agent y Analysis Services en modo multidimensional. El proyecto SSIS está configurado para SQL Server 2025 (`TargetServerVersion`); para publicarlo en una versión anterior hay que cambiar esa propiedad en las propiedades del proyecto antes del Deploy.
+- Visual Studio 2022 con las extensiones *SQL Server Integration Services Projects* y *Microsoft Analysis Services Projects*
 - SQL Server Management Studio (SSMS)
 - Power BI Desktop
 - Base de datos BikeStores ([descarga](https://www.sqlservertutorial.net/getting-started/sql-server-sample-database/))
@@ -143,7 +147,7 @@ El paquete ETL crea las tablas la primera vez que se ejecuta.
 
 ### 2. ETL
 
-1. Abrir `ssis/BikeStoresETL/BikeStoresETL.slnx` en Visual Studio.
+1. Abrir `ssis/BikeStoresETL/BikeStoresETL.slnx` en Visual Studio. El formato `.slnx` requiere Visual Studio 2022 17.14 o superior; en versiones anteriores, abrir directamente `ssis/BikeStoresETL/BikeStoresETL.dtproj` (**Archivo → Abrir → Proyecto o solución**).
 2. Revisar que las conexiones `localhost.BikeStores` y `localhost.BikeStoresDW` apunten al servidor correcto.
 3. Ejecutar `Maestro.dtsx` para hacer la primera carga.
 
@@ -203,12 +207,14 @@ Modelo estrella en la base **BikeStoresDW**. La unidad mínima de tiempo es el d
 El paquete `Maestro.dtsx` se ejecuta en este orden:
 
 1. **Crear tablas DW:** crea las tablas solo si no existen, así no se pierde el historial.
-2. **Limpiar inventario de hoy:** borra la foto del inventario del día, por si el paquete se ejecuta más de una vez el mismo día.
-3. **Poblar DimFecha:** inserta los días que falten, con nombres de mes y día en español.
-4. **Dimensiones SCD1:** Tienda, Empleado y Orden. Inserta los registros nuevos y actualiza los que cambiaron.
-5. **Dimensiones SCD2:** Cliente y Producto, con el componente *Slowly Changing Dimension*.
-6. **FactVentas:** calcula los montos, busca la llave de cada dimensión y carga solo las líneas que todavía no están en el DW.
+2. **Poblar DimFecha:** inserta los días que falten, con nombres de mes y día en español.
+3. **Dimensiones SCD1:** Tienda, Empleado y Orden. Inserta los registros nuevos y actualiza los que cambiaron.
+4. **Dimensiones SCD2:** Cliente y Producto, con el componente *Slowly Changing Dimension*.
+5. **FactVentas:** calcula los montos, busca la llave de cada dimensión y carga solo las líneas que todavía no están en el DW.
+6. **Limpiar inventario de hoy:** borra la foto del inventario del día, por si el paquete se ejecuta más de una vez el mismo día.
 7. **FactInventario:** carga el stock actual de cada producto en cada tienda.
+
+Los flujos de datos tienen `DelayValidation = True`: se validan justo antes de ejecutarse, cuando las tablas ya existen. Así el paquete funciona la primera vez, con el DW vacío.
 
 Transformaciones principales:
 
@@ -234,9 +240,9 @@ Transformaciones principales:
 | Dimensión | Jerarquías |
 |-----------|-----------|
 | Fecha (orden, requerida, envío e inventario) | Calendario: Año → Trimestre → Mes → Fecha |
-| Producto | Por Categoría: Categoría → Producto. Por Marca: Marca → Producto |
-| Cliente | Geografía: Estado → Ciudad → Cliente |
-| Tienda | Geografía Tienda: Estado → Ciudad → Tienda |
+| Producto | Por Categoria: Categoria → Producto. Por Marca: Marca → Producto |
+| Cliente | Geografia: Estado → Ciudad → Cliente |
+| Tienda | Geografia Tienda: Estado → Ciudad → Tienda |
 | Empleado | Por Tienda: Tienda → Empleado |
 | Orden | Por Estado: Estado Orden → Orden |
 
@@ -252,19 +258,28 @@ Las particiones usan almacenamiento **MOLAP**.
 
 Los dos dashboards están en `powerbi/BikeStores.pbix` y se conectan directamente a **BikeStoresDW**.
 
+**Diseño:** las dos páginas miden 1920×1080 y comparten el mismo formato:
+
+- Encabezado con el título de la página, su descripción y botones para cambiar entre Ventas e Inventario.
+- Visuales organizados en una cuadrícula: filtros arriba, luego los totales generales, los gráficos y las tablas de detalle.
+- Tema propio (`powerbi/tema/BikeStores-tema.json`) con la paleta de colores, los fondos, bordes y sombras de los visuales y el formato de las tablas. Se aplica en **Design → Themes → Browse for themes**.
+
 #### Dashboard de Ventas
 
 - **Filtros:** rango de fechas (inicio y fin), cliente (lista con búsqueda) y marca.
 - **Totales generales:** Total Vendido, Unidades Vendidas, Facturas Emitidas y Total Descuentos.
-- **Gráficos de columnas y línea:** total vendido (columnas) y unidades (línea) por categoría, por tienda y por empleado.
+- **Tendencia de ventas por mes:** total vendido por mes según la fecha de la orden; al pasar el mouse muestra también las facturas y unidades del mes.
+- **Gráficos de columnas y línea:** total vendido (columnas) y unidades (línea) por categoría y por tienda.
+- **Ventas por empleado:** barras horizontales con el total vendido de cada empleado.
 - **Tablas:** ventas y unidades por producto y por cliente, ordenadas de mayor a menor, con fila de total general.
 
 #### Dashboard de Inventario
 
 - **Filtros:** sucursal y categoría.
-- **Total general:** Stock Total, que suma las unidades en inventario de todas las tiendas.
+- **Totales generales:** Stock Total, Valor del Inventario (stock × precio de lista), Productos con Stock y Agotados (combinaciones producto-tienda con stock 0).
 - **Gráficos:** stock por categoría (barras), por marca (columnas) y por tienda (anillo con el porcentaje de cada sucursal).
 - **Matriz:** stock de cada categoría en cada tienda, con totales por fila y por columna.
+- **Detalle de stock por producto:** producto, marca, categoría y stock, ordenado de mayor a menor.
 
 #### Medidas
 
@@ -275,6 +290,65 @@ Los dos dashboards están en `powerbi/BikeStores.pbix` y se conectan directament
 | Total Descuentos | `SUM(FactVentas[MontoDescuento])` |
 | Facturas Emitidas | `DISTINCTCOUNT(FactVentas[OrderID])` |
 | Stock | Suma de `FactInventario[Cantidad]` solo en la fecha de carga más reciente |
+| Valor Inventario | Suma de `Cantidad × DimProducto[PrecioLista]` en la fecha de carga más reciente |
+| Productos en Stock | Productos distintos con `Cantidad > 0` en la fecha de carga más reciente |
+| Productos Agotados | Filas con `Cantidad = 0` (producto-tienda) en la fecha de carga más reciente |
+
+Las medidas de inventario usan la fecha de carga más reciente por la misma razón que `Stock`: el ETL guarda una foto por día y sumar todas las fotos contaría el stock varias veces.
+
+El modelo también tiene la columna calculada `DimFecha[AnioMes]` (`FORMAT(DimFecha[Fecha], "yyyy-MM")`), que es el eje de la tendencia mensual. Como el texto `AAAA-MM` se ordena igual que las fechas, los meses aparecen en orden cronológico.
+
+---
+
+## Evidencias
+
+Capturas tomadas en el servidor del proyecto (SQL Server 2025 Developer) con la solución publicada y funcionando.
+
+### 1. El orquestador ejecuta el ETL todos los días
+
+![Historial del job ETL BikeStoresDW](docs/img/01-job-agent.png)
+
+Historial del job `ETL BikeStoresDW` en SQL Server Agent. Las ejecuciones del 29/11, 1/12, 2/12 y 3/12 empezaron a las 2:00 a. m. porque las lanzó el horario del job, sin intervención manual. Todas terminaron con éxito.
+
+### 2. El paquete se ejecuta desde el catálogo SSISDB
+
+![Ejecuciones de Maestro.dtsx en SSISDB](docs/img/02-ssisdb-ejecuciones.png)
+
+Reporte *Todas las ejecuciones* del catálogo SSISDB (última semana): `Maestro.dtsx` del proyecto `BikeStoresETL`, carpeta `BikeStores`, con 4 ejecuciones correctas y 0 errores, entre 8 y 48 segundos cada una.
+
+### 3. El Data Warehouse cuadra con el origen
+
+![Resultado de 02_verificar_etl.sql](docs/img/03-verificacion-etl.png)
+
+Resultado de `sql/orquestador/02_verificar_etl.sql`:
+
+- Las 8 tablas del DW tienen datos. Hay 1615 órdenes, 1445 clientes y 321 productos, igual que en BikeStores.
+- **Líneas de orden:** 4722 en el origen y 4722 en `FactVentas`. El ETL se ejecutó varias veces y no duplicó ninguna venta.
+- **Registros de stock:** 939 en el origen y 5634 en `FactInventario`. No es un descuadre: el DW guarda una foto del inventario por día, y al momento de la captura había 6 fotos (6 × 939 = 5634). Las medidas de stock usan solo la foto más reciente.
+
+### 4. Modelo estrella del Data Warehouse
+
+![Modelo del Data Warehouse](docs/img/04-modelo-dw.png)
+
+Vista del origen de datos del cubo con las 8 tablas de `BikeStoresDW` y sus 11 relaciones. `FactVentas` se relaciona con las 6 dimensiones y tiene 3 relaciones con `DimFecha` (fecha de la orden, requerida y de envío). `FactInventario` se relaciona con Producto, Tienda y Fecha.
+
+### 5. El cubo está publicado y procesado
+
+![Consulta al cubo BikeStores](docs/img/05-cubo.png)
+
+Consulta al cubo `BikeStores` en Analysis Services, por año de la orden. Los valores coinciden con el Data Warehouse: 635, 688 y 292 facturas, que suman 1615, y el monto bruto suma 8.578.988,88. El explorador de SSMS muestra los valores sin el formato de moneda del cubo, por eso aparecen los decimales completos.
+
+### 6. Dashboard de Ventas
+
+![Dashboard de Ventas](docs/img/06-dashboard-ventas.png)
+
+Totales generales, tendencia mensual, ventas por categoría, tienda y empleado, y las tablas por producto y por cliente. Los filtros de rango de fechas, cliente y marca afectan a toda la página.
+
+### 7. Dashboard de Inventario
+
+![Dashboard de Inventario](docs/img/07-dashboard-inventario.png)
+
+Stock total, valor del inventario, productos con stock y agotados; stock por categoría, marca y tienda; la matriz categoría × tienda y el detalle por producto. Los filtros de tienda y categoría afectan a toda la página.
 
 ---
 
@@ -286,7 +360,7 @@ Los dos dashboards están en `powerbi/BikeStores.pbix` y se conectan directament
 - **Órdenes sin enviar:** las órdenes que todavía no tienen fecha de envío apuntan a la fila `-1` ("Sin fecha") de `DimFecha`, para no perder la venta.
 - **Versión de las dimensiones SCD2 en las ventas:** cada venta se une con la versión vigente del cliente y del producto al momento de cargarla. Las ventas históricas de BikeStores (2016–2018) son anteriores a la primera carga, así que todas usan la primera versión.
 - **Medida Stock del cubo:** el tipo de agregación *LastNonEmpty* solo está disponible en las ediciones Enterprise y Developer de Analysis Services.
-- **Tarjetas de Power BI:** las tarjetas redondean los números (por ejemplo, 1,615 facturas aparecía como "2K"). Para mostrar el valor exacto se crearon las medidas `Unidades Vendidas (texto)`, `Facturas Emitidas (texto)` y `Stock (texto)`, que devuelven el número ya formateado.
+- **Tarjetas de Power BI:** las tarjetas redondean los números (por ejemplo, 1,615 facturas aparecía como "2K"). Para mostrar el valor exacto se crearon las medidas `Unidades Vendidas (texto)`, `Facturas Emitidas (texto)`, `Stock (texto)`, `Productos en Stock (texto)` y `Productos Agotados (texto)`, que devuelven el número ya formateado.
 - **Rango de DimFecha:** el calendario se genera del 2016 al 2026. Hay que ampliarlo antes de 2027 para que la carga diaria del inventario siga encontrando la fecha del día.
 
 ---
