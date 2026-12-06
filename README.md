@@ -39,8 +39,9 @@ Terminado 100%
 3. [Estructura del repositorio](#estructura-del-repositorio)
 4. [Instalación y ejecución](#instalación-y-ejecución)
 5. [Objetivos alcanzados](#objetivos-alcanzados)
-6. [Objetivos no alcanzados y decisiones](#objetivos-no-alcanzados-y-decisiones)
-7. [Referencia del Data Warehouse](#referencia-del-data-warehouse)
+6. [Evidencias](#evidencias)
+7. [Objetivos no alcanzados y decisiones](#objetivos-no-alcanzados-y-decisiones)
+8. [Referencia del Data Warehouse](#referencia-del-data-warehouse)
 
 ---
 
@@ -113,10 +114,12 @@ Terminado 100%
 │   │   └── 02_verificar_etl.sql         # Consultas para revisar el job y la carga
 │   └── cubo/
 │       └── 01_permiso_ssas_dw.sql       # Permiso de lectura de SSAS sobre el DW
-└── powerbi/
-    ├── BikeStores.pbix                  # Dashboards de Ventas e Inventario
-    └── tema/
-        └── BikeStores-tema.json         # Tema de colores y formato de los dashboards
+├── powerbi/
+│   ├── BikeStores.pbix                  # Dashboards de Ventas e Inventario
+│   └── tema/
+│       └── BikeStores-tema.json         # Tema de colores y formato de los dashboards
+└── docs/
+    └── img/                             # Capturas de la sección Evidencias
 ```
 
 ---
@@ -294,6 +297,58 @@ Los dos dashboards están en `powerbi/BikeStores.pbix` y se conectan directament
 Las medidas de inventario usan la fecha de carga más reciente por la misma razón que `Stock`: el ETL guarda una foto por día y sumar todas las fotos contaría el stock varias veces.
 
 El modelo también tiene la columna calculada `DimFecha[AnioMes]` (`FORMAT(DimFecha[Fecha], "yyyy-MM")`), que es el eje de la tendencia mensual. Como el texto `AAAA-MM` se ordena igual que las fechas, los meses aparecen en orden cronológico.
+
+---
+
+## Evidencias
+
+Capturas tomadas en el servidor del proyecto (SQL Server 2025 Developer) con la solución publicada y funcionando.
+
+### 1. El orquestador ejecuta el ETL todos los días
+
+![Historial del job ETL BikeStoresDW](docs/img/01-job-agent.png)
+
+Historial del job `ETL BikeStoresDW` en SQL Server Agent. Las ejecuciones del 29/11, 1/12, 2/12 y 3/12 empezaron a las 2:00 a. m. porque las lanzó el horario del job, sin intervención manual. Todas terminaron con éxito.
+
+### 2. El paquete se ejecuta desde el catálogo SSISDB
+
+![Ejecuciones de Maestro.dtsx en SSISDB](docs/img/02-ssisdb-ejecuciones.png)
+
+Reporte *Todas las ejecuciones* del catálogo SSISDB (última semana): `Maestro.dtsx` del proyecto `BikeStoresETL`, carpeta `BikeStores`, con 4 ejecuciones correctas y 0 errores, entre 8 y 48 segundos cada una.
+
+### 3. El Data Warehouse cuadra con el origen
+
+![Resultado de 02_verificar_etl.sql](docs/img/03-verificacion-etl.png)
+
+Resultado de `sql/orquestador/02_verificar_etl.sql`:
+
+- Las 8 tablas del DW tienen datos. Hay 1615 órdenes, 1445 clientes y 321 productos, igual que en BikeStores.
+- **Líneas de orden:** 4722 en el origen y 4722 en `FactVentas`. El ETL se ejecutó varias veces y no duplicó ninguna venta.
+- **Registros de stock:** 939 en el origen y 5634 en `FactInventario`. No es un descuadre: el DW guarda una foto del inventario por día, y al momento de la captura había 6 fotos (6 × 939 = 5634). Las medidas de stock usan solo la foto más reciente.
+
+### 4. Modelo estrella del Data Warehouse
+
+![Modelo del Data Warehouse](docs/img/04-modelo-dw.png)
+
+Vista del origen de datos del cubo con las 8 tablas de `BikeStoresDW` y sus 11 relaciones. `FactVentas` se relaciona con las 6 dimensiones y tiene 3 relaciones con `DimFecha` (fecha de la orden, requerida y de envío). `FactInventario` se relaciona con Producto, Tienda y Fecha.
+
+### 5. El cubo está publicado y procesado
+
+![Consulta al cubo BikeStores](docs/img/05-cubo.png)
+
+Consulta al cubo `BikeStores` en Analysis Services, por año de la orden. Los valores coinciden con el Data Warehouse: 635, 688 y 292 facturas, que suman 1615, y el monto bruto suma 8.578.988,88. El explorador de SSMS muestra los valores sin el formato de moneda del cubo, por eso aparecen los decimales completos.
+
+### 6. Dashboard de Ventas
+
+![Dashboard de Ventas](docs/img/06-dashboard-ventas.png)
+
+Totales generales, tendencia mensual, ventas por categoría, tienda y empleado, y las tablas por producto y por cliente. Los filtros de rango de fechas, cliente y marca afectan a toda la página.
+
+### 7. Dashboard de Inventario
+
+![Dashboard de Inventario](docs/img/07-dashboard-inventario.png)
+
+Stock total, valor del inventario, productos con stock y agotados; stock por categoría, marca y tienda; la matriz categoría × tienda y el detalle por producto. Los filtros de tienda y categoría afectan a toda la página.
 
 ---
 
